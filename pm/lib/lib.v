@@ -31,11 +31,15 @@ Future:
 
 Module Exp.
   Inductive t : Type := 
+  (* Individual *)
   | Var : t
-  | Neg : t -> t
-  | Or : t -> t -> t
-  | And : t -> t -> t
-  | Imp : t -> t -> t
+  (* | Neg : t -> t *)
+  (* | Or : t -> t -> t *)
+  (* | And : t -> t -> t *)
+  (* | Imp : t -> t -> t *)
+  (* TODO: how to define Fun so that it only accepts a single variable? *)
+  | Abs : t -> t -> t
+  | App : t -> t -> t
   .
 End Exp.
 
