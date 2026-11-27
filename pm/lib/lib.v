@@ -1,7 +1,165 @@
-Require Import PM.pm.lib.maps.
+(* Require Import PM.pm.lib.maps. *)
+
+Require Import String.
+Require Import Equivalence.
+Require Import Morphisms.
 
 Declare Scope debug_pm_ops.
 Declare Scope pm_ops.
+
+(* Reference: https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html *)
+
+(* TODO: wrap up with module `PM` *)
+
+
+Inductive ty : Type :=
+  (* Proposition of exactly nth order *)
+  | t_Order : nat -> ty
+  (* Proposition/matrix of more than nth order? *)
+  | t_Any : nat -> ty
+  (* Basic constructor for function/matrix type *)
+  | t_Func : ty -> ty
+  | t_Stub : ty
+  .
+
+Inductive expr : Type :=
+  | e_Var : string -> expr
+  | e_Abs : expr -> ty -> expr -> expr
+  | e_App : expr -> expr -> expr
+  (* For testing out... *)
+  | e_And : expr -> expr -> expr
+  .
+
+Inductive value : expr -> Prop :=
+  | v_var : forall s, value (e_Var s)
+  | v_abs : forall x T e1,
+      value (e_Abs x T e1)
+  .
+
+(* Only substitute when e1 is an individual *)
+(* 
+- e1: the expression
+- p: the exact individual to be substed
+- e2: the expression to be substed into
+*)
+(* TODO: rewrite as inductive rules *)
+Fixpoint subst (e1 p e2 : expr) : expr :=
+  match p with 
+  | e_Var s =>
+    match e1 with 
+    | e_Var s' => if String.eqb s s' then e2 else e1
+    | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
+    | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
+    | e_And e1' e2' => e_And (subst e1' p e2) (subst e2' p e2)
+    end
+  | _ => e1
+  end.
+
+Example example_subst_1 :=
+  subst (e_And (e_Var "q") (e_Var "p"))
+    (e_Var "p")
+    ((e_And (e_Var "r") (e_Var "s"))).
+Compute example_subst_1.
+
+Example example_subst_2 :=
+  subst (e_Abs (e_Var "p") t_Stub ((e_And (e_Var "p") (e_Var "q"))))
+    (e_Var "q")
+    (e_And (e_Var "r") (e_Var "s")).
+Compute example_subst_2.
+
+Inductive step : expr -> expr -> Prop :=
+  | PM_Abs : forall p T e v,
+      value v
+      -> step (e_App (e_Abs p T e) v) (subst e p v)
+  | PM_App1 : forall e1 e1' e2,
+      step e1 e1'
+      -> step (e_App e1 e2) (e_App e1' e2)  
+  | PM_App2 : forall v e2 e2',
+      value v 
+      -> step e2 e2'
+      -> step (e_App v e2) (e_App v e2')
+  .
+
+(* TODO: examples *)
+
+
+
+
+
+
+Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
+
+(* Instance eqv_Equiv : Equivalence eqv.
+Proof.
+  split.
+  (* Reflexivity *)
+  {
+    unfold Reflexive.
+    intro e. 
+    unfold eqv.
+    reflexivity.
+  }
+  (* Symmetricity *)
+  {
+    intros e1 e2 H.
+    unfold eqv in *.
+    symmetry.
+    assumption.
+  }
+  (* Transitivity *)
+  {
+    intros e1 e2 e3 H1 H2.
+    unfold eqv in *.
+    transitivity (denote e2).
+    assumption. 
+    assumption.
+  }
+Qed.
+
+Instance Lit_proper : Proper (eq ==> eqv) Lit.
+Proof. 
+  unfold Proper.
+  unfold "==>".
+  intros n m H.
+  unfold eqv.
+  simpl. 
+  rewrite H. 
+  reflexivity. 
+Qed.
+
+Instance Add_proper : Proper (eqv ==> eqv ==> eqv) Add.
+Proof.
+  intros a a' Ha b b' Hb; unfold eqv in *; simpl.
+  rewrite Ha, Hb.
+  reflexivity.
+Qed.
+(* 
+Lemma add_0_l : forall e, eqv (Add (Lit 0) e) e.
+Proof. 
+  intro e.
+  unfold eqv.
+  simpl.
+  (* destruct e. *)
+  reflexivity.
+Qed. *)
+
+Goal forall a b, eqv (Add (Add (Lit 0) a) b) (Add a b).
+Proof. 
+  intros a b. 
+  rewrite add_0_l. 
+  reflexivity. 
+Qed.
+
+Goal forall a b, eqv (Add (Add (Lit 0) a) (Add (Lit 0) b)) (Add a b).
+Proof. 
+  intros a b. 
+  rewrite add_0_l. 
+  reflexivity. 
+Qed.
+
+Goal forall a b, eqv (Add (Add (Lit 0) a) (Add (Lit 0) b))
+                    (Add a (Add (Lit 0) b)).
+Proof. intros a b. rewrite add_0_l at 1. reflexivity. Qed. *)
 
 (* 
 NOTE:
@@ -31,7 +189,7 @@ Future:
 
 Module Exp.
   Inductive t : Type := 
-  (* Individual *)
+  (* Var *)
   | Var : t
   (* | Neg : t -> t *)
   (* | Or : t -> t -> t *)
