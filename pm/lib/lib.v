@@ -19,15 +19,15 @@ Inductive ty : Type :=
   | t_Any : nat -> ty
   (* Basic constructor for function/matrix type *)
   | t_Func : ty -> ty
-  | t_Stub : ty
+  | t_Others : Type -> ty
   .
 
 Inductive expr : Type :=
   | e_Var : string -> expr
   | e_Abs : expr -> ty -> expr -> expr
   | e_App : expr -> expr -> expr
-  (* For testing out... *)
-  | e_And : expr -> expr -> expr
+  | e_Or : expr -> expr -> expr
+  | e_Neg : expr -> expr
   .
 
 Inductive value : expr -> Prop :=
@@ -50,27 +50,31 @@ Fixpoint subst (e1 p e2 : expr) : expr :=
     | e_Var s' => if String.eqb s s' then e2 else e1
     | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
     | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
-    | e_And e1' e2' => e_And (subst e1' p e2) (subst e2' p e2)
+    | e_Or e1' e2' => e_Or (subst e1' p e2) (subst e2' p e2)
+    | e_Neg e1' => e_Neg (subst e1' p e2)
     end
   | _ => e1
   end.
 
 Example example_subst_1 :=
-  subst (e_And (e_Var "q") (e_Var "p"))
+  subst (e_Or (e_Var "q") (e_Var "p"))
     (e_Var "p")
-    ((e_And (e_Var "r") (e_Var "s"))).
+    ((e_Or (e_Var "r") (e_Var "s"))).
 Compute example_subst_1.
 
 Example example_subst_2 :=
-  subst (e_Abs (e_Var "p") t_Stub ((e_And (e_Var "p") (e_Var "q"))))
+  subst (e_Abs (e_Var "p") (t_Others True) ((e_Or (e_Var "p") (e_Var "q"))))
     (e_Var "q")
-    (e_And (e_Var "r") (e_Var "s")).
+    (e_Or (e_Var "r") (e_Var "s")).
 Compute example_subst_2.
 
 Inductive step : expr -> expr -> Prop :=
-  | PM_Abs : forall p T e v,
+  | PM_FunAbs : forall p T e v,
       value v
       -> step (e_App (e_Abs p T e) v) (subst e p v)
+  | PM_MatAbs : forall p1 T e1 p2 e2,
+      step (e_App (e_Abs p1 T e1) (e_Abs p2 T e2))
+      (e_Abs p2 T (subst e1 p1 e2))
   | PM_App1 : forall e1 e1' e2,
       step e1 e1'
       -> step (e_App e1 e2) (e_App e1' e2)  
@@ -80,11 +84,34 @@ Inductive step : expr -> expr -> Prop :=
       -> step (e_App v e2) (e_App v e2')
   .
 
-(* TODO: examples *)
+(* 
+TODO: prove transitivity for step? 
 
+Notation multistep := (multi step).
+Notation "t1 '-->*' t2" := (multistep t1 t2) (at level 40).
+*)
 
+Example example_id_func_step :
+  step (e_App (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) (e_Var "y")) (e_Var "y").
+Proof.
+  apply PM_FunAbs.
+  apply v_var.
+Qed.
 
+Example example_id_mat_step :
+  step (e_App 
+    (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) 
+    (e_Abs (e_Var "y") (t_Others True) (e_Var "y")))
+    (e_Abs (e_Var "y") (t_Others True) (e_Var "y")).
+Proof.
+  apply PM_MatAbs.
+Qed.
 
+(* TODO: 
+- more complicated mat step? 
+- add or & neg?
+
+*)
 
 
 Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
