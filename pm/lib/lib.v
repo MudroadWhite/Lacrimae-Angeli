@@ -1,4 +1,4 @@
-(* Require Import PM.pm.lib.maps. *)
+Require Import PM.pm.lib.maps.
 
 Require Import String.
 Require Import Equivalence.
@@ -9,8 +9,10 @@ Declare Scope pm_ops.
 
 (* Reference: https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html *)
 
-(* TODO: wrap up with module `PM` *)
-
+(* TODO: 
+- wrap up with module `PM` 
+- More complex matrix steps?
+*)
 
 Inductive ty : Type :=
   (* Proposition of exactly nth order *)
@@ -19,6 +21,7 @@ Inductive ty : Type :=
   | t_Any : nat -> ty
   (* Basic constructor for function/matrix type *)
   | t_Func : ty -> ty
+  | t_Individual : ty
   | t_Others : Type -> ty
   .
 
@@ -29,6 +32,21 @@ Inductive expr : Type :=
   | e_Or : expr -> expr -> expr
   | e_Neg : expr -> expr
   .
+
+(* TODO: notations
+- abs & app
+- matrix?
+- custom language?
+*)
+
+Notation " A '<or>' B " := (e_Or A B)
+  (at level 80, B at level 200, right associativity,
+  format "'[ ' A '/' '[ ' <or> ']' '/' B ']'")
+  : debug_pm_ops.
+
+Notation " '<neg>' A" := (e_Neg A)
+  (at level 75, A at level 200, right associativity)
+  : debug_pm_ops.
 
 Inductive value : expr -> Prop :=
   | v_var : forall s, value (e_Var s)
@@ -98,6 +116,7 @@ Proof.
   apply v_var.
 Qed.
 
+(* ...And it works!!! *)
 Example example_id_mat_step :
   step (e_App 
     (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) 
@@ -107,11 +126,58 @@ Proof.
   apply PM_MatAbs.
 Qed.
 
-(* TODO: 
-- more complicated mat step? 
-- add or & neg?
+Definition context := partial_map ty.
 
-*)
+(* TODO: design the `update` function properly *)
+
+(* TODO: there might be a more suitable way for forward reasoning... *)
+Inductive type : context -> expr -> ty -> Prop :=
+  | T_Individual : forall Gamma x,
+    type Gamma x (t_Order 0)
+  (* | T_Var : forall  *)
+  (* TODO: change the "s" into variable..? *)
+  | T_Abs : forall Gamma s t T1 T2,
+    type (update Gamma s T2) t T1
+    -> type Gamma (e_Abs s T2 t T1) T1
+  .
+
+      <{ x ⊢> T2 ; Gamma |-- t1 \in T1 }> →
+      <{ Gamma |-- \x:T2, t1 \in T2 → T1 }>
+
+(* Notation "x '⊢>' v ';' m " := (update m x v)
+  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty, right associativity) : stlc_scope. *)
+(* Notation "x '⊢>' v " := (update empty x v)
+  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty) : stlc_scope. *)
+(* Notation "'empty'" := empty (in custom stlc_tm) : stlc_scope. *)
+
+
+
+Reserved Notation "<{ Gamma '|--' t '∈' T }>"
+            (at level 0, Gamma custom stlc_tm at level 200, t custom stlc_tm, T custom stlc_ty).
+Inductive has_type : context → tm → ty → Prop :=
+  | T_Var : ∀ Gamma x T1,
+      Gamma x = Some T1 →
+      <{ Gamma |-- x \in T1 }>
+  | T_Abs : ∀ Gamma x T1 T2 t1,
+      <{ x ⊢> T2 ; Gamma |-- t1 \in T1 }> →
+      <{ Gamma |-- \x:T2, t1 \in T2 → T1 }>
+  | T_App : ∀ T1 T2 Gamma t1 t2,
+      <{ Gamma |-- t1 \in T2 → T1 }> →
+      <{ Gamma |-- t2 \in T2 }> →
+      <{ Gamma |-- t1 t2 \in T1 }>
+  | T_True : ∀ Gamma,
+      <{ Gamma |-- true \in Bool }>
+  | T_False : ∀ Gamma,
+      <{ Gamma |-- false \in Bool }>
+  | T_If : ∀ t1 t2 t3 T1 Gamma,
+       <{ Gamma |-- t1 \in Bool }> →
+       <{ Gamma |-- t2 \in T1 }> →
+       <{ Gamma |-- t3 \in T1 }> →
+       <{ Gamma |-- if t1 then t2 else t3 \in T1 }>
+
+where "<{ Gamma '|--' t '∈' T }>" := (has_type Gamma t T) : stlc_scope.
+
+
 
 
 Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
@@ -214,24 +280,6 @@ Future:
 2. Distinguish between def equality and prop equality
 *)
 
-Module Exp.
-  Inductive t : Type := 
-  (* Var *)
-  | Var : t
-  (* | Neg : t -> t *)
-  (* | Or : t -> t -> t *)
-  (* | And : t -> t -> t *)
-  (* | Imp : t -> t -> t *)
-  (* TODO: how to define Fun so that it only accepts a single variable? *)
-  | Abs : t -> t -> t
-  | App : t -> t -> t
-  .
-End Exp.
-
-(* The order type and rules for it *)
-Definition Order (n : nat) : Prop. Admitted.
-Example test_prop : Order 1. Admitted.
-
 (* TODO: in the future, to be more polymorphic, we might want to substitute the `Order n` into something more general... *)
 Definition is_eprop {n : nat} (p : Order n) : Prop. Admitted.
 (* UNUSED *)
@@ -255,25 +303,7 @@ Example example_debug_and_1 (X Y : Exp.t) := X <and> Y.
 Example example_or_1 (X Y : Exp.t) := Exp.Or X Y.
 Example example_or_2 (X Y Z : Exp.t) := Exp.Or X (Exp.Or Y Z).
 
-Notation " A '<or>' B " := (Exp.Or A B)
-  (at level 80, B at level 200, right associativity,
-  format "'[ ' A '/' '[ ' <or> ']' '/' B ']'")
-  : debug_pm_ops.
-Example example_debug_or_1 (X Y : Exp.t) := X <or> Y.
 
-Definition PM_imp (X Y : Exp.t) : Exp.t. Admitted.
-Notation " A '<imp>' B " := (PM_imp A B)
-  (at level 73, B at level 200, right associativity,
-  format "'[ ' A '/' '[ ' <imp> ']' '/' B ']'")
-  : debug_pm_ops.
-Example example_debug_imp_1 (X Y : Exp.t) := X <imp> Y.
-
-Definition PM_neg (X : Exp.t) : Exp.t. Admitted.
-Notation " '<neg>' A" := (Exp.Neg A)
-  (at level 75, A at level 200, right associativity)
-  : debug_pm_ops.
-(* Example example_debug_neg_1 (X : Order 1) := <neg> X. *)
-Example example_debug_neg_1 (X : Exp.t) := <neg> X.
 
 (* TODO:
 - to be updated with test_type_asserted 
