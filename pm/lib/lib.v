@@ -129,6 +129,7 @@ Qed.
 Definition context := partial_map ty.
 
 (* TODO: design the `update` function properly *)
+Definition update : Prop. Admitted.
 
 (* TODO: there might be a more suitable way for forward reasoning... *)
 Inductive type : context -> expr -> ty -> Prop :=
