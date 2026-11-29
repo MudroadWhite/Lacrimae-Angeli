@@ -20,7 +20,7 @@ Inductive ty : Type :=
   (* Proposition/matrix of more than nth order? *)
   | t_Any : nat -> ty
   (* Basic constructor for function/matrix type *)
-  | t_Func : ty -> ty
+  | t_Func : ty -> ty -> ty
   | t_Individual : ty
   | t_Others : Type -> ty
   .
@@ -28,7 +28,8 @@ Inductive ty : Type :=
 Inductive expr : Type :=
   | e_Var : string -> expr
   | e_Abs : expr -> ty -> expr -> expr
-  | e_App : expr -> expr -> expr
+  | e_FunApp : expr -> expr -> expr
+  | e_MatApp : expr -> expr -> expr
   | e_Or : expr -> expr -> expr
   | e_Neg : expr -> expr
   .
@@ -67,7 +68,8 @@ Fixpoint subst (e1 p e2 : expr) : expr :=
     match e1 with 
     | e_Var s' => if String.eqb s s' then e2 else e1
     | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
-    | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
+    | e_FunApp e1' e2' => e_FunApp (subst e1' p e2) (subst e2' p e2)
+    | e_MatApp e1' e2' => e_MatApp (subst e1' p e2) (subst e2' p e2)
     | e_Or e1' e2' => e_Or (subst e1' p e2) (subst e2' p e2)
     | e_Neg e1' => e_Neg (subst e1' p e2)
     end
@@ -89,25 +91,20 @@ Compute example_subst_2.
 Inductive step : expr -> expr -> Prop :=
   | PM_FunAbs : forall p T e v,
       value v
-      -> step (e_App (e_Abs p T e) v) (subst e p v)
+      -> step (e_FunApp (e_Abs p T e) v) (subst e p v)
   | PM_MatAbs : forall p1 T e1 p2 e2,
-      step (e_App (e_Abs p1 T e1) (e_Abs p2 T e2))
+      step (e_FunApp (e_Abs p1 T e1) (e_Abs p2 T e2))
       (e_Abs p2 T (subst e1 p1 e2))
-  | PM_App1 : forall e1 e1' e2,
+  | PM_FunApp1 : forall e1 e1' e2,
       step e1 e1'
-      -> step (e_App e1 e2) (e_App e1' e2)  
-  | PM_App2 : forall v e2 e2',
+      -> step (e_FunApp e1 e2) (e_FunApp e1' e2)  
+  | PM_FunApp2 : forall v e2 e2',
       value v 
       -> step e2 e2'
-      -> step (e_App v e2) (e_App v e2')
+      -> step (e_FunApp v e2) (e_FunApp v e2')
+  (* TODO: MatApp *)
   .
 
-(* 
-TODO: prove transitivity for step? 
-
-Notation multistep := (multi step).
-Notation "t1 '-->*' t2" := (multistep t1 t2) (at level 40).
-*)
 
 Example example_id_func_step :
   step (e_App (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) (e_Var "y")) (e_Var "y").
@@ -128,22 +125,24 @@ Qed.
 
 Definition context := partial_map ty.
 
-(* TODO: design the `update` function properly *)
-Definition update : Prop. Admitted.
-
 (* TODO: there might be a more suitable way for forward reasoning... *)
 Inductive type : context -> expr -> ty -> Prop :=
   | T_Individual : forall Gamma x,
     type Gamma x (t_Order 0)
-  (* | T_Var : forall  *)
   (* TODO: change the "s" into variable..? *)
-  | T_Abs : forall Gamma s t T1 T2,
-    type (update Gamma s T2) t T1
-    -> type Gamma (e_Abs s T2 t T1) T1
+  | T_Abs : forall Gamma s t e1 t1,
+    type (update Gamma s t) e1 t1
+    -> type Gamma (e_Abs (e_Var s) t e1) (t_Func t t1)
+  | T_FunApp : forall Gamma e1 t12 e2 t2,
+    type Gamma e1 (t_Func t12 t2)
+    -> type Gamma e2 t12
+    -> type Gamma (e_App e1 e2) t2
+  (* TODO: finish above first *)
+  | T_MatApp : forall Gamma e1 t1 e2 t2 t3,
+    type Gamma e1 (t_Func t12 t23)
+    -> type Gamma e2 (tFunc )
+    -> type Gamma (e_App e1 e2) t2
   .
-
-      <{ x ⊢> T2 ; Gamma |-- t1 \in T1 }> →
-      <{ Gamma |-- \x:T2, t1 \in T2 → T1 }>
 
 (* Notation "x '⊢>' v ';' m " := (update m x v)
   (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty, right associativity) : stlc_scope. *)
@@ -156,26 +155,10 @@ Inductive type : context -> expr -> ty -> Prop :=
 Reserved Notation "<{ Gamma '|--' t '∈' T }>"
             (at level 0, Gamma custom stlc_tm at level 200, t custom stlc_tm, T custom stlc_ty).
 Inductive has_type : context → tm → ty → Prop :=
-  | T_Var : ∀ Gamma x T1,
-      Gamma x = Some T1 →
-      <{ Gamma |-- x \in T1 }>
-  | T_Abs : ∀ Gamma x T1 T2 t1,
-      <{ x ⊢> T2 ; Gamma |-- t1 \in T1 }> →
-      <{ Gamma |-- \x:T2, t1 \in T2 → T1 }>
   | T_App : ∀ T1 T2 Gamma t1 t2,
       <{ Gamma |-- t1 \in T2 → T1 }> →
       <{ Gamma |-- t2 \in T2 }> →
       <{ Gamma |-- t1 t2 \in T1 }>
-  | T_True : ∀ Gamma,
-      <{ Gamma |-- true \in Bool }>
-  | T_False : ∀ Gamma,
-      <{ Gamma |-- false \in Bool }>
-  | T_If : ∀ t1 t2 t3 T1 Gamma,
-       <{ Gamma |-- t1 \in Bool }> →
-       <{ Gamma |-- t2 \in T1 }> →
-       <{ Gamma |-- t3 \in T1 }> →
-       <{ Gamma |-- if t1 then t2 else t3 \in T1 }>
-
 where "<{ Gamma '|--' t '∈' T }>" := (has_type Gamma t T) : stlc_scope.
 
 
@@ -287,11 +270,6 @@ Definition is_eprop {n : nat} (p : Order n) : Prop. Admitted.
 Definition is_func {n : nat} (p : Order n) : Prop. Admitted.
 (* TODO: define notation for eq_order *)
 Definition eq_order {n m : nat} (on : Order n) (om : Order m) : Prop. Admitted.
-
-Axiom eq_nat_order : forall (n m : nat) (on : Order n) (om : Order m),
-  n = m -> eq_order on om.
-Axiom order_0_are_eprops : forall (n : nat) (p : Order n),
-  n = 0 -> is_eprop p.
 
 Open Scope debug_pm_ops.
 
