@@ -132,16 +132,24 @@ Inductive type : context -> expr -> ty -> Prop :=
   | T_Abs : forall Gamma s t e1 t1,
     type (update Gamma s t) e1 t1
     -> type Gamma (e_Abs (e_Var s) t e1) (t_Func t t1)
+  | T_MatVarAbs : True
+  | T_MatMatAbs : True
+  (* TODO: MatAbs? *)
   | T_FunApp : forall Gamma e1 t12 e2 t2,
     type Gamma e1 (t_Func t12 t2)
     -> type Gamma e2 t12
     -> type Gamma (e_App e1 e2) t2
-  (* TODO: finish above first *)
-  (* TODO: design type for matrix *)
-  | T_MatApp : forall Gamma e1 t1 e2 t2 t3,
-    type Gamma e1 (t_Func t12 t23)
-    -> type Gamma e2 (tFunc )
-    -> type Gamma (e_App e1 e2) t2
+  (* TODO: matrix allow either individual or matrix as parameter? *)
+  | T_MatVarApp : True
+  | T_MatMatApp : True
+  (* TODO: experiment.
+  - design type for matrix 
+  - replace below t_Func with matrix type
+  *)
+  | T_MatApp : forall Gamma e1 t1 t2 e2 t3,
+    type Gamma e1 (t_Func t1 t2)
+    -> type Gamma e2 (tFunc t3 t1)
+    -> type Gamma (e_App e1 e2) (tFunc t3 t2)
   .
 
 (* Notation "x '⊢>' v ';' m " := (update m x v)
