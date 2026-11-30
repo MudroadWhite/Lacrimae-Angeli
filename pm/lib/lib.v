@@ -147,7 +147,6 @@ End Matrix.
   | v_abs : forall x T e1,
       value (e_Abs x T e1)
   .
-
   
   (* Only substitute when e1 is an individual *)
   (* 
@@ -157,7 +156,6 @@ End Matrix.
   
   TODO: rewrite as inductive rules
   *)
-  
   Fixpoint subst (e1 p e2 : expr) : expr :=
     match p with 
     | e_Var s =>
@@ -211,9 +209,6 @@ End Matrix.
 
   (* the actual introduction rules for PFs *)
   Inductive type : context -> expr -> ty -> Prop :=
-    (* TODO: 
-    - shall we have `update` into something else, if we are doing forward reasoning?
-    *)
   | T_Var : forall Gamma s, 
     (* Gamma s = Some T -> *)
     type Gamma (<|s|>) t_EProp

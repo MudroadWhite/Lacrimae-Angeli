@@ -12,6 +12,8 @@ Open Scope debug_pf.
 - defining new symbols seems very cumbersome. figure out how to do it properly
 *)
 
+(* TODO: make sure that `e_App` checkes types before actually computing *)
+
 (* How to express that implication is also a efunc? *)
 Definition imp (p q : expr) : expr. Admitted.
 (* TODO: define implication... *)
