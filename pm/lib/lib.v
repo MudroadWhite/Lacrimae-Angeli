@@ -241,9 +241,11 @@ End Matrix.
   Definition is_eprop (e : expr) : Prop :=
     forall Gamma, type Gamma e t_EProp.
 
-  (* unsatisfying... are we using t and t1 right? *)
+  (* TODO: define `is_efunc` properly so that it accepts arbitrary variables
+      for a function
+  *)
   Definition is_efunc (e : expr) : Prop :=
-    forall Gamma t t1, type Gamma e (t_Func t t1).
+    forall Gamma, type Gamma e (t_Func t_EProp t_EProp).
 
   Close Scope debug_pf.
 (* End PropFunc. *)
