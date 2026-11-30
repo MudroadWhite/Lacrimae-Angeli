@@ -103,7 +103,8 @@ End Matrix.
 Module PropFunc.
   Inductive ty : Type :=
   (* Proposition of exactly nth order *)
-  | t_Order : nat -> ty
+  | t_EProp : ty
+  | t_FstProp : ty
   (* Basic constructor for function type *)
   | t_Func : ty -> ty -> ty
   (* Stub type for debugging *)
@@ -175,6 +176,7 @@ Module PropFunc.
       (<|"r"|> <or> <|"s"|>).
   Compute example_subst_2.
 
+  (* Should we rewrite `step` as elimination rules? *)
   Inductive step : expr -> expr -> Prop :=
   | s_Abs : forall p T e v,
       value v
@@ -200,10 +202,14 @@ Module PropFunc.
 
   Definition context := partial_map ty.
 
+  (* the actual introduction rules for PFs *)
   Inductive type : context -> expr -> ty -> Prop :=
     (* TODO: 
     - shall we have `update` into something else, if we are doing forward reasoning?
     *)
+  | T_Var : forall Gamma s, 
+    (* Gamma s = Some T -> *)
+    type Gamma (<|s|>) t_EProp
   | T_Abs : forall Gamma s t e1 t1,
     type (update Gamma s t) e1 t1
     -> type Gamma (e_Abs (<|s|>) t e1) (t_Func t t1)
@@ -213,17 +219,31 @@ Module PropFunc.
     -> type Gamma (e_App e1 e2) t2
   .
 
+  (* TODO: infer type from the rules..? rather than check the types? *)
+
+  Example example_var_typed (s : string) : type empty (<|s|>) t_EProp.
+  Proof. apply T_Var. Qed.
+
+  Example example_func_typed : type empty (e_Abs (<|"x"|>) t_EProp (<|"x"|>)) 
+    (t_Func t_EProp t_EProp).
+  Proof. 
+    apply T_Abs.
+    apply T_Var.
+  Qed.
+
+  (* TODO: in the future, to be more polymorphic, we might want to substitute the `Order n` into something more general... *)
+  Definition is_eprop (e : expr) : Prop :=
+    forall Gamma, type Gamma e t_EProp.
+
+  Definition is_efunc (e : expr) : Prop :=
+    (* unsatisfying... are we using t and t1 right? *)
+    forall Gamma t t1, type Gamma e (t_Func t t1).
+
   Close Scope debug_pf.
 End PropFunc.
 
 
-(* Notation "x '⊢>' v ';' m " := (update m x v)
-  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty, right associativity) : stlc_scope. *)
-(* Notation "x '⊢>' v " := (update empty x v)
-  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty) : stlc_scope. *)
-(* Notation "'empty'" := empty (in custom stlc_tm) : stlc_scope. *)
-
-Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
+  Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
 
 (* Instance eqv_Equiv : Equivalence eqv.
 Proof.
@@ -323,14 +343,7 @@ Future:
 2. Distinguish between def equality and prop equality
 *)
 
-(* TODO: in the future, to be more polymorphic, we might want to substitute the `Order n` into something more general... *)
-Definition is_eprop {n : nat} (p : Order n) : Prop. Admitted.
-(* UNUSED *)
-Definition is_func {n : nat} (p : Order n) : Prop. Admitted.
-(* TODO: define notation for eq_order *)
-Definition eq_order {n m : nat} (on : Order n) (om : Order m) : Prop. Admitted.
 
-Open Scope debug_pm_ops.
 
 (* TODO:
 - to be updated with test_type_asserted 
@@ -338,7 +351,7 @@ Open Scope debug_pm_ops.
 - abbreviate `Order 0` when possible
 - context support and abbreviation for context 
 *)
-Definition PM_asserted (X : Exp.t) (T : Type) : Prop. Admitted.
+(* Definition PM_asserted (X : Exp.t) (T : Type) : Prop. Admitted.
 Example example_asserted_1 (X : Exp.t) := PM_asserted X (Order 1).
 
 Notation " '<|->' A :: T " := (PM_asserted A T)
@@ -349,7 +362,9 @@ Example example_debug_asserted_2 (X Y Z : Exp.t) :=
   <|-> ((X <and> (Y <and> Z)) <imp> (X <and> Y)) :: Order 0.
 (* We can distinguish between PM impl and normal Rocq impl *)
 Example example_debug_asserted_3 {n : nat} (X Y : Exp.t) :=
-  (<|-> (X <imp> Y) :: Order 0) -> (<|-> X :: Order 0) -> (<|-> Y :: Order 0).
+  (<|-> (X <imp> Y) :: Order 0) -> (<|-> X :: Order 0) -> (<|-> Y :: Order 0). *)
+
+
 
 (* 
 (* *1.7 *)
