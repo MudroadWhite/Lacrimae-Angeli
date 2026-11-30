@@ -1,6 +1,6 @@
 Require Import PM.pm.lib.maps.
 
-Require Import String.
+Require Export String.
 Require Import Equivalence.
 Require Import Morphisms.
 
@@ -9,13 +9,20 @@ Declare Scope pf.
 Declare Scope debug_mat.
 Declare Scope mat.
 
-(* Reference: https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html *)
+(* Reference: 
+- https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html
+- https://www.cs.cornell.edu/courses/cs6115/2024fa/lectures/lec26_setoid_rewrite.html TODO: delete?
+- https://www.cis.upenn.edu/~plclub/blog/2020-05-15-Rewriting-in-Coq/
+*)
 
 
 (* TODO:
   notations
-  - [ ] abs & app
-  - [ ] matrix
+  - [ ] funcabs
+  - [ ] funcapp
+  - [ ] matabs
+  - [ ] matapp
+  - [ ] matrix : <mat>[| ... |] ( ... )
   - [ ] custom language
 *)
 Module Matrix.
@@ -100,7 +107,8 @@ Module Matrix.
 
 End Matrix.
 
-Module PropFunc.
+(* TODO: find a better way to use the module in the future *)
+(* Module PropFunc. *)
   Inductive ty : Type :=
   (* Proposition of exactly nth order *)
   | t_EProp : ty
@@ -231,20 +239,22 @@ Module PropFunc.
     apply T_Var.
   Qed.
 
-  (* TODO: in the future, to be more polymorphic, we might want to substitute the `Order n` into something more general... *)
   Definition is_eprop (e : expr) : Prop :=
     forall Gamma, type Gamma e t_EProp.
 
+  (* unsatisfying... are we using t and t1 right? *)
   Definition is_efunc (e : expr) : Prop :=
-    (* unsatisfying... are we using t and t1 right? *)
     forall Gamma t t1, type Gamma e (t_Func t t1).
 
   Close Scope debug_pf.
-End PropFunc.
+(* End PropFunc. *)
 
+(* TODO: design assertion? *)
 
-  Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2.
-
+(* 
+DRAFT: instantiate the proper type for rewriting
+*)
+(* Definition eqv (e1 e2 : expr) : Prop := denote e1 = denote e2. *)
 (* Instance eqv_Equiv : Equivalence eqv.
 Proof.
   split.
@@ -319,38 +329,11 @@ Proof. intros a b. rewrite add_0_l at 1. reflexivity. Qed. *)
 
 (* 
 NOTE:
-1. It seems that we have to customize the order to type the expressions and design the 
-typing for it
-2. https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html
-3. https://www.cs.cornell.edu/courses/cs6115/2024fa/lectures/lec26_setoid_rewrite.html TODO: delete?
-4. https://www.cis.upenn.edu/~plclub/blog/2020-05-15-Rewriting-in-Coq/
-
-TODO:
-1. immediately translate definitions in chapter 1 and see if 
-literal props also work out
-2. Design the function form correctly
-3. Should I also design an extra syntax to just produce the typed version?
-
-Function should be able to
-- Apply to parameters
-- Be abstracted away from a proposition
-- Be turned into a quantified prop
-- Have its own specific type
-- Deal with situation when it is untyped - when should it be untyped?
-
-Future: 
+TODO
 1. reorganize the notation with `Reserved Notation`. This also helps eliminating redundant notations in ch9 & 10
 2. Distinguish between def equality and prop equality
 *)
 
-
-
-(* TODO:
-- to be updated with test_type_asserted 
-- to be put into an inductive type
-- abbreviate `Order 0` when possible
-- context support and abbreviation for context 
-*)
 (* Definition PM_asserted (X : Exp.t) (T : Type) : Prop. Admitted.
 Example example_asserted_1 (X : Exp.t) := PM_asserted X (Order 1).
 
@@ -363,41 +346,3 @@ Example example_debug_asserted_2 (X Y Z : Exp.t) :=
 (* We can distinguish between PM impl and normal Rocq impl *)
 Example example_debug_asserted_3 {n : nat} (X Y : Exp.t) :=
   (<|-> (X <imp> Y) :: Order 0) -> (<|-> X :: Order 0) -> (<|-> Y :: Order 0). *)
-
-
-
-(* 
-(* *1.7 *)
-Definition test_n1_7 {n : nat} (P : Order n) : 
-  is_eprop P -> is_eprop (<neg> P).
-Admitted.
-
-(* *1.71 *)
-Definition test_n1_71 {n : nat} (P Q : Order n) :
-  is_eprop P -> is_eprop Q -> is_eprop (P <and> Q).
-Admitted.
-
-(* TODO: design the form for function before expressing this *)
-(* *1.72 *)
-Definition test_n1_72 {n : nat} (Phi Psi : Order n) : Prop.
-Admitted. *)
-
-
-
-
-(* DRAFT: design the correct form for function. Currently what in mind:
-f := (^x y z, ...) with a strict algo to eval into a proposition, or abstract
-from a proposition
-
-Lemma __placeholder_prop : Prop.
-Admitted.
-
-Ltac saturate_prop_args t :=
-  let ty := type of t in
-  lazymatch ty with
-  | Prop -> ?rest =>
-      let t' := constr:(t __placeholder_prop) in
-      saturate_prop_args t'
-  | _ => t
-  end.
-*)
