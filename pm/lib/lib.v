@@ -200,10 +200,7 @@ End Matrix.
 
   Example example_id_func_step :
     step (e_App (e_Abs (<|"x"|>) (t_Others True) (<|"x"|>)) (<|"y"|>)) (<|"y"|>).
-  Proof.
-    apply s_Abs.
-    apply v_var.
-  Qed.
+  Proof. apply s_Abs. apply v_var. Qed.
 
   Definition context := partial_map ty.
 
