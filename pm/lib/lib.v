@@ -228,10 +228,7 @@ End Matrix.
 
   Example example_func_typed : type empty (e_Abs (<|"x"|>) t_EProp (<|"x"|>)) 
     (t_Func t_EProp t_EProp).
-  Proof. 
-    apply T_Abs.
-    apply T_Var.
-  Qed.
+  Proof. apply T_Abs. apply T_Var. Qed.
 
   Definition is_eprop (e : expr) : Prop :=
     forall Gamma, type Gamma e t_EProp.
