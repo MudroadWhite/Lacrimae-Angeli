@@ -14,7 +14,7 @@ Open Scope debug_pf.
 *)
 
 
-Definition imp (p q : expr) : expr.
+Definition imp (p q : expr) : expr. Admitted.
 (* TODO: define implication... *)
 
 Axiom pp1_7 : forall (p : expr), is_eprop p -> is_eprop (<neg> p).
