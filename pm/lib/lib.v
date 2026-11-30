@@ -106,8 +106,7 @@ Module PropFunc.
   Inductive expr : Type :=
   | e_Var : string -> expr
   | e_Abs : expr -> ty -> expr -> expr
-  | e_FunApp : expr -> expr -> expr
-  | e_MatApp : expr -> expr -> expr
+  | e_App : expr -> expr -> expr
   | e_Or : expr -> expr -> expr
   | e_Neg : expr -> expr
   .
@@ -121,8 +120,15 @@ Module PropFunc.
     (at level 75, A at level 200, right associativity)
     : debug_pf.
 
+  (* TODO: fine a notation easier to use *)
+  Notation " '<|' s '|>' " := (e_Var s)
+    (at level 85, s at level 200, right associativity)
+    : debug_pf.
+
+  Open Scope debug_pf.
+
   Inductive value : expr -> Prop :=
-  | v_var : forall s, value (e_Var s)
+  | v_var : forall s, value (<| s |>)
   | v_abs : forall x T e1,
       value (e_Abs x T e1)
   .
@@ -136,29 +142,30 @@ Module PropFunc.
   
   TODO: rewrite as inductive rules
   *)
+  
   Fixpoint subst (e1 p e2 : expr) : expr :=
     match p with 
     | e_Var s =>
       match e1 with 
-      | e_Var s' => if String.eqb s s' then e2 else e1
+      | <| s' |> => if String.eqb s s' then e2 else e1
       | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
       | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
-      | e_Or e1' e2' => e_Or (subst e1' p e2) (subst e2' p e2)
-      | e_Neg e1' => e_Neg (subst e1' p e2)
+      | e1' <or> e2' => (subst e1' p e2) <or> (subst e2' p e2)
+      | <neg> e1' => <neg> (subst e1' p e2)
       end
     | _ => e1
     end.
 
   Example example_subst_1 :=
-    subst (e_Or (e_Var "q") (e_Var "p"))
-      (e_Var "p")
-      ((e_Or (e_Var "r") (e_Var "s"))).
+    subst (<|"q"|> <or> <|"p"|>)
+      (<|"p"|>)
+      (<|"r"|> <or> <|"s"|>).
   Compute example_subst_1.
 
   Example example_subst_2 :=
-    subst (e_Abs (e_Var "p") (t_Others True) ((e_Or (e_Var "p") (e_Var "q"))))
-      (e_Var "q")
-      (e_Or (e_Var "r") (e_Var "s")).
+    subst (e_Abs (<|"p"|>) (t_Others True) (<|"p"|> <or> <|"q"|>))
+      (<|"q"|>)
+      (<|"r"|> <or> <|"s"|>).
   Compute example_subst_2.
 
   Inductive step : expr -> expr -> Prop :=
@@ -176,9 +183,9 @@ Module PropFunc.
       -> step e2 e2'
       -> step (e_App v e2) (e_App v e2')
   .
-    
+
   Example example_id_func_step :
-    step (e_App (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) (e_Var "y")) (e_Var "y").
+    step (e_App (e_Abs (<|"x"|>) (t_Others True) (<|"x"|>)) (<|"y"|>)) (<|"y"|>).
   Proof.
     apply s_Abs.
     apply v_var.
@@ -192,14 +199,14 @@ Module PropFunc.
     *)
   | T_Abs : forall Gamma s t e1 t1,
     type (update Gamma s t) e1 t1
-    -> type Gamma (e_Abs (e_Var s) t e1) (t_Func t t1)
+    -> type Gamma (e_Abs (<|s|>) t e1) (t_Func t t1)
   | T_App : forall Gamma e1 t1 e2 t2,
     type Gamma e1 (t_Func t1 t2)
     -> type Gamma e2 t1
     -> type Gamma (e_App e1 e2) t2
   .
 
-
+  Close Scope debug_pf.
 End PropFunc.
 
 
