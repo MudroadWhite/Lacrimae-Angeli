@@ -8,9 +8,15 @@ Definition is_efunc := lib.is_efunc.
 Open Scope debug_pf.
 
 (* TODO:
-- This should be a axiom to derive... rather than a proposition. Deal with 
+- axioms should be derived from deep embedding... rather than being set up separately proposition. Deal with 
   the difference in the future
+- defining new symbols seems very cumbersome. figure out how to do it properly
 *)
+
+
+Definition imp (p q : expr) : expr.
+(* TODO: define implication... *)
+
 Axiom pp1_7 : forall (p : expr), is_eprop p -> is_eprop (<neg> p).
 
 Axiom pp1_71 : forall (p q : expr), is_eprop p -> is_eprop q 
