@@ -4,153 +4,203 @@ Require Import String.
 Require Import Equivalence.
 Require Import Morphisms.
 
-Declare Scope debug_pm_ops.
-Declare Scope pm_ops.
+Declare Scope debug_pf.
+Declare Scope pf.
+Declare Scope debug_mat.
+Declare Scope mat.
 
 (* Reference: https://softwarefoundations.cis.upenn.edu/plf-current/Stlc.html *)
 
-(* TODO: 
-- wrap up with module `PM` 
-- More complex matrix steps?
-*)
 
-Inductive ty : Type :=
-  (* Proposition of exactly nth order *)
-  | t_Order : nat -> ty
+(* TODO:
+  notations
+  - [ ] abs & app
+  - [ ] matrix
+  - [ ] custom language
+*)
+Module Matrix.
+  (* TODO: put below `PropFunc` module when it is finished *)
+
+  Inductive ty : Type :=
   (* Proposition/matrix of more than nth order? *)
   | t_Any : nat -> ty
-  (* Basic constructor for function/matrix type *)
-  | t_Func : ty -> ty -> ty
+  | t_Mat : ty -> ty -> ty
   | t_Individual : ty
+  | t_Others
+  .
+
+  Inductive expr : Type :=
+  | e_Individual : string -> expr
+  | e_MatAbs : expr -> ty -> expr -> expr
+  | e_ImpApp : expr -> expr -> expr
+  | e_PredApp : expr -> expr -> expr
+  | e_Or : expr -> expr -> expr
+  | e_Neg : expr -> expr
+  .
+  
+  (* TODO: examples, maybe more complicated examples for MatApp *)
+  (* Example example_id_mat_step :
+    step (e_App 
+      (e_MatAbs (e_Var "x") (t_Others True) (e_Var "x")) 
+      (e_MatAbs (e_Var "y") (t_Others True) (e_Var "y")))
+      (e_MatAbs (e_Var "y") (t_Others True) (e_Var "y")).
+  Proof.
+    apply PM_MatAbs.
+  Qed. *)
+
+  (* TODO:
+  - design the `shift` for types
+  - design the `!` for predicative application
+  - note that matrix's type might not be just fun x -> y
+  
+
+  *)
+
+  (* TODO: draft for typing
+
+  TODO: mat should have both app and abs concerned in typing
+  
+  (* Is this rule correct..? *)
+  | T_MatVar : forall Gamma s, type Gamma (e_Var s) t_Individual
+  (* Is the `t` below correct? *)
+  | T_MatVarAbs : forall Gamma s e t,
+    type (update Gamma s t_Individual) e t
+    -> type Gamma (e_MatAbs (e_Var s) t_Individual e) (t_Mat t_Individual t)
+  (* We don't have abstraction rules for matrix???? *)
+  (* Order + 1??? *)
+  | T_MatMatAbs : forall Gamma s t1 t2 e n m,
+    type Gamma (e_Var s) (t_Mat t1 (t_Order n)) (* TODO: "update" *)
+    -> type Gamma e (t_Mat t2 (t_Order m)) 
+    (* 
+    draft:
+    (var)f1 : t1 -> ... t4 -> t2
+    f2 : t2 -> t3
+    f2 f1 : t1 -> ... t4 -> t3
+
+    (var) i1 : Individual "i1" (?)
+    (var) i2 : Individual "i2" (?)
+    f : Individual -> Individual -> Order 0
+
+    (var) f1 : t1 -> t2
+    (var) f2 : t1 -> t2
+    f3 : t2 -> t2 -> t3
+    f1 f1 f2 : t1(?) -> t3
+    *)
+    -> type Gamma (e_MatAbs (e_Var s) (t_Func t2 (t_Order n)) e??????) 
+      (t_Func (t_Func t1 -> (t_Order n)) (t_Order ((max n m) + 1)))
+  
+  *)
+
+End Matrix.
+
+Module PropFunc.
+  Inductive ty : Type :=
+  (* Proposition of exactly nth order *)
+  | t_Order : nat -> ty
+  (* Basic constructor for function type *)
+  | t_Func : ty -> ty -> ty
+  (* Stub type for debugging *)
   | t_Others : Type -> ty
   .
 
-Inductive expr : Type :=
+  Inductive expr : Type :=
   | e_Var : string -> expr
   | e_Abs : expr -> ty -> expr -> expr
-  | e_FunApp : expr -> expr -> expr
-  (* | e_MatApp : expr -> expr -> expr *)
+  | e_App : expr -> expr -> expr
   | e_Or : expr -> expr -> expr
   | e_Neg : expr -> expr
   .
 
-(* TODO: notations
-- abs & app
-- matrix?
-- custom language?
-*)
+  Notation " A '<or>' B " := (e_Or A B)
+    (at level 80, B at level 200, right associativity,
+    format "'[ ' A '/' '[ ' <or> ']' '/' B ']'")
+    : debug_pf.
 
-Notation " A '<or>' B " := (e_Or A B)
-  (at level 80, B at level 200, right associativity,
-  format "'[ ' A '/' '[ ' <or> ']' '/' B ']'")
-  : debug_pm_ops.
+  Notation " '<neg>' A" := (e_Neg A)
+    (at level 75, A at level 200, right associativity)
+    : debug_pf.
 
-Notation " '<neg>' A" := (e_Neg A)
-  (at level 75, A at level 200, right associativity)
-  : debug_pm_ops.
-
-Inductive value : expr -> Prop :=
+  Inductive value : expr -> Prop :=
   | v_var : forall s, value (e_Var s)
   | v_abs : forall x T e1,
       value (e_Abs x T e1)
   .
 
-(* Only substitute when e1 is an individual *)
-(* 
-- e1: the expression
-- p: the exact individual to be substed
-- e2: the expression to be substed into
-*)
-(* TODO: rewrite as inductive rules *)
-Fixpoint subst (e1 p e2 : expr) : expr :=
-  match p with 
-  | e_Var s =>
-    match e1 with 
-    | e_Var s' => if String.eqb s s' then e2 else e1
-    | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
-    | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
-    (* | e_MatApp e1' e2' => e_MatApp (subst e1' p e2) (subst e2' p e2) *)
-    | e_Or e1' e2' => e_Or (subst e1' p e2) (subst e2' p e2)
-    | e_Neg e1' => e_Neg (subst e1' p e2)
-    end
-  | _ => e1
-  end.
+  
+  (* Only substitute when e1 is an individual *)
+  (* 
+  - e1: the expression
+  - p: the exact individual to be substed
+  - e2: the expression to be substed into
+  
+  TODO: rewrite as inductive rules
+  *)
+  Fixpoint subst (e1 p e2 : expr) : expr :=
+    match p with 
+    | e_Var s =>
+      match e1 with 
+      | e_Var s' => if String.eqb s s' then e2 else e1
+      | e_Abs e1' T e2' => e_Abs (subst e1' p e2) T (subst e2' p e2)
+      | e_App e1' e2' => e_App (subst e1' p e2) (subst e2' p e2)
+      | e_Or e1' e2' => e_Or (subst e1' p e2) (subst e2' p e2)
+      | e_Neg e1' => e_Neg (subst e1' p e2)
+      end
+    | _ => e1
+    end.
 
-Example example_subst_1 :=
-  subst (e_Or (e_Var "q") (e_Var "p"))
-    (e_Var "p")
-    ((e_Or (e_Var "r") (e_Var "s"))).
-Compute example_subst_1.
+  Example example_subst_1 :=
+    subst (e_Or (e_Var "q") (e_Var "p"))
+      (e_Var "p")
+      ((e_Or (e_Var "r") (e_Var "s"))).
+  Compute example_subst_1.
 
-Example example_subst_2 :=
-  subst (e_Abs (e_Var "p") (t_Others True) ((e_Or (e_Var "p") (e_Var "q"))))
-    (e_Var "q")
-    (e_Or (e_Var "r") (e_Var "s")).
-Compute example_subst_2.
+  Example example_subst_2 :=
+    subst (e_Abs (e_Var "p") (t_Others True) ((e_Or (e_Var "p") (e_Var "q"))))
+      (e_Var "q")
+      (e_Or (e_Var "r") (e_Var "s")).
+  Compute example_subst_2.
 
-Inductive step : expr -> expr -> Prop :=
-  | PM_FunAbs : forall p T e v,
+  Inductive step : expr -> expr -> Prop :=
+  | s_Abs : forall p T e v,
       value v
       -> step (e_App (e_Abs p T e) v) (subst e p v)
-  | PM_MatAbs : forall p1 T e1 p2 e2,
-      step (e_App (e_Abs p1 T e1) (e_Abs p2 T e2))
-      (e_Abs p2 T (subst e1 p1 e2))
-  | PM_App1 : forall e1 e1' e2,
+  (* | PM_MatAbs : forall p1 T e1 p2 e2,
+      step (e_App (e_MatAbs p1 T e1) (e_MatAbs p2 T e2))
+      (e_MatAbs p2 T (subst e1 p1 e2)) *)
+  | s_App1 : forall e1 e1' e2,
       step e1 e1'
       -> step (e_App e1 e2) (e_App e1' e2)  
-  | PM_App2 : forall v e2 e2',
+  | s_App2 : forall v e2 e2',
       value v 
       -> step e2 e2'
       -> step (e_App v e2) (e_App v e2')
-  (* TODO: MatApp *)
   .
+    
+  Example example_id_func_step :
+    step (e_App (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) (e_Var "y")) (e_Var "y").
+  Proof.
+    apply s_Abs.
+    apply v_var.
+  Qed.
 
-Example example_id_func_step :
-  step (e_App (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) (e_Var "y")) (e_Var "y").
-Proof.
-  apply PM_FunAbs.
-  apply v_var.
-Qed.
+  Definition context := partial_map ty.
 
-(* TODO: example for MatApp *)
-
-(* ...And it works!!! *)
-Example example_id_mat_step :
-  step (e_App 
-    (e_Abs (e_Var "x") (t_Others True) (e_Var "x")) 
-    (e_Abs (e_Var "y") (t_Others True) (e_Var "y")))
-    (e_Abs (e_Var "y") (t_Others True) (e_Var "y")).
-Proof.
-  apply PM_MatAbs.
-Qed.
-
-Definition context := partial_map ty.
-
-Inductive type : context -> expr -> ty -> Prop :=
-  | T_Individual : forall Gamma x,
-    type Gamma x (t_Order 0)
+  Inductive type : context -> expr -> ty -> Prop :=
+    (* TODO: 
+    - shall we have `update` into something else, if we are doing forward reasoning?
+    *)
   | T_Abs : forall Gamma s t e1 t1,
     type (update Gamma s t) e1 t1
     -> type Gamma (e_Abs (e_Var s) t e1) (t_Func t t1)
-  | T_MatVarAbs : True
-  | T_MatMatAbs : True
-  (* TODO: MatAbs? *)
-  | T_FunApp : forall Gamma e1 t12 e2 t2,
-    type Gamma e1 (t_Func t12 t2)
-    -> type Gamma e2 t12
-    -> type Gamma (e_App e1 e2) t2
-  (* TODO: matrix allow either individual or matrix as parameter? *)
-  | T_MatVarApp : True
-  | T_MatMatApp : True
-  (* TODO: experiment.
-  - design type for matrix 
-  - replace below t_Func with matrix type
-  *)
-  | T_MatApp : forall Gamma e1 t1 t2 e2 t3,
+  | T_App : forall Gamma e1 t1 e2 t2,
     type Gamma e1 (t_Func t1 t2)
-    -> type Gamma e2 (tFunc t3 t1)
-    -> type Gamma (e_App e1 e2) (tFunc t3 t2)
+    -> type Gamma e2 t1
+    -> type Gamma (e_App e1 e2) t2
   .
+
+
+End PropFunc.
+
 
 (* Notation "x '⊢>' v ';' m " := (update m x v)
   (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty, right associativity) : stlc_scope. *)
