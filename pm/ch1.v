@@ -1,6 +1,5 @@
 Require Import PM.pm.lib.lib.
 
-
 Definition expr := lib.expr.
 Definition is_eprop := lib.is_eprop.
 Definition is_efunc := lib.is_efunc.

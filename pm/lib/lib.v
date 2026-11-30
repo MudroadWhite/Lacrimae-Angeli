@@ -15,7 +15,6 @@ Declare Scope mat.
 - https://www.cis.upenn.edu/~plclub/blog/2020-05-15-Rewriting-in-Coq/
 *)
 
-
 (* TODO:
   notations
   - [ ] funcabs
