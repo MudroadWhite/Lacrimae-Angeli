@@ -106,7 +106,8 @@ Module PropFunc.
   Inductive expr : Type :=
   | e_Var : string -> expr
   | e_Abs : expr -> ty -> expr -> expr
-  | e_App : expr -> expr -> expr
+  | e_FunApp : expr -> expr -> expr
+  | e_MatApp : expr -> expr -> expr
   | e_Or : expr -> expr -> expr
   | e_Neg : expr -> expr
   .
