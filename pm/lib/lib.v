@@ -15,6 +15,12 @@ Declare Scope mat.
 - https://www.cis.upenn.edu/~plclub/blog/2020-05-15-Rewriting-in-Coq/
 *)
 
+(* 
+TODO: 
+- design a `typed` that returns an `either` type
+- design functions properly so that they checks type before application
+
+*)
 
 (* TODO:
   notations
@@ -148,7 +154,6 @@ End Matrix.
   | v_abs : forall x T e1,
       value (e_Abs x T e1)
   .
-
   
   (* Only substitute when e1 is an individual *)
   (* 
@@ -158,7 +163,6 @@ End Matrix.
   
   TODO: rewrite as inductive rules
   *)
-  
   Fixpoint subst (e1 p e2 : expr) : expr :=
     match p with 
     | e_Var s =>
@@ -184,37 +188,10 @@ End Matrix.
       (<|"r"|> <or> <|"s"|>).
   Compute example_subst_2.
 
-  (* Should we rewrite `step` as elimination rules? *)
-  Inductive step : expr -> expr -> Prop :=
-  | s_Abs : forall p T e v,
-      value v
-      -> step (e_App (e_Abs p T e) v) (subst e p v)
-  (* | PM_MatAbs : forall p1 T e1 p2 e2,
-      step (e_App (e_MatAbs p1 T e1) (e_MatAbs p2 T e2))
-      (e_MatAbs p2 T (subst e1 p1 e2)) *)
-  | s_App1 : forall e1 e1' e2,
-      step e1 e1'
-      -> step (e_App e1 e2) (e_App e1' e2)  
-  | s_App2 : forall v e2 e2',
-      value v 
-      -> step e2 e2'
-      -> step (e_App v e2) (e_App v e2')
-  .
-
-  Example example_id_func_step :
-    step (e_App (e_Abs (<|"x"|>) (t_Others True) (<|"x"|>)) (<|"y"|>)) (<|"y"|>).
-  Proof.
-    apply s_Abs.
-    apply v_var.
-  Qed.
-
   Definition context := partial_map ty.
 
   (* the actual introduction rules for PFs *)
   Inductive type : context -> expr -> ty -> Prop :=
-    (* TODO: 
-    - shall we have `update` into something else, if we are doing forward reasoning?
-    *)
   | T_Var : forall Gamma s, 
     (* Gamma s = Some T -> *)
     type Gamma (<|s|>) t_EProp
@@ -234,17 +211,97 @@ End Matrix.
 
   Example example_func_typed : type empty (e_Abs (<|"x"|>) t_EProp (<|"x"|>)) 
     (t_Func t_EProp t_EProp).
+  Proof. apply T_Abs. apply T_Var. Qed.
+
+  (* Should we rewrite `step` as elimination rules? *)
+  (* Note that step doesn't prevent ill-typed constructions *)
+  Inductive step : expr -> expr -> Prop :=
+  (* Require typechecking before apply abstraction... is this correct? *)
+  | s_Abs : forall p T1 e v,
+      value v
+      -> step (e_App (e_Abs p T1 e) v) (subst e p v)
+  | s_App1 : forall e1 e1' e2,
+      step e1 e1'
+      -> step (e_App e1 e2) (e_App e1' e2)  
+  | s_App2 : forall v e2 e2',
+      value v 
+      -> step e2 e2'
+      -> step (e_App v e2) (e_App v e2')
+  .
+
+  Example example_id_func_step :
+    step (e_App (e_Abs (<|"x"|>) (t_Others True) (<|"x"|>)) (<|"y"|>)) (<|"y"|>).
   Proof. 
-    apply T_Abs.
-    apply T_Var.
+    apply s_Abs. 
+    apply v_var. 
   Qed.
 
-  Definition is_eprop (e : expr) : Prop :=
-    forall Gamma, type Gamma e t_EProp.
+  (* EXPERIMENT: defining typing by boolean predicate *)
+  Definition is_eprop_b (t : ty) : bool :=
+    match t with
+    | t_EProp => true
+    | _ => false
+    end.
 
-  (* unsatisfying... are we using t and t1 right? *)
-  Definition is_efunc (e : expr) : Prop :=
-    forall Gamma t t1, type Gamma e (t_Func t t1).
+  Fixpoint is_efunc_b (t : ty) : bool :=
+    match t with
+    | t_Func t1 t2 => andb (is_eprop_b t1) (is_efunc_b t2)
+    | t_EProp => true
+    | _ => false
+    end.
+
+    
+  (* NOTE: Russell's idea on typing *)
+  (* TODO: integrate better with the `EProp` and `EFunc` type we have defined *)
+  Inductive is_eprop : expr -> Prop :=
+  (* By default construction *)
+  | eprop_var : forall (s : string), is_eprop (e_Var s)
+  (* *1.7 *)
+  | eprop_neg : forall (e : expr), 
+    is_eprop e
+    -> is_eprop (<neg> e)
+  (* *1.71 *)
+  | eprop_or : forall (e1 e2 : expr),
+    is_eprop e1
+    -> is_eprop e2
+    -> is_eprop (e1 <or> e2)
+  .
+
+  (* TODO: neg and or applying on efunc... make conversion *)
+
+  Inductive is_efunc : expr -> Prop :=
+  | efunc_neg : forall (e : expr), 
+      is_eprop e
+      -> is_efunc (e_Abs e t_EProp (<neg> e))
+  | efunc_or : forall (e1 e2 : expr),
+    is_eprop e1
+    -> is_eprop e2
+    -> is_efunc (e_Abs e1 t_EProp (e_Abs e2 t_EProp (e1 <or> e2)))
+  (* TODO: efunc on neg are efuncs; efunc on or are efuncs *)
+  | efunc_neg_func : forall (phi : expr),
+      is_efunc phi 
+      (* How to add neg in front of phi? *)
+      -> is_efunc ????
+  
+  (* TODO: extend parameters? *)
+  (* TODO: more conventions... *)
+  (* Axiom is_efunc_fromprop : forall e e1 e2: expr,
+    is_eprop e 
+    (* unsatifying... nested and multi parameter situation *)
+    -> step (e_App e1 e2) = e 
+    ->  *)
+  (* Axiom is_efunc_func : forall e : expr, 
+    if ... is function, combination of ,... are functions *)
+  .
+
+
+  Fixpoint is_efunc (e : expr) : Prop :=
+    forall Gamma t1 t2, 
+      t1 = t_EProp 
+      -> is_efunc
+      -> type Gamme e (t_Func e1 e2)
+
+    type Gamma e (t_Func t1 t2).
 
   Close Scope debug_pf.
 (* End PropFunc. *)

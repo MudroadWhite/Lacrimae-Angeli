@@ -4,11 +4,6 @@ REFERENCE:
 - https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html
 *)
 
-(* 
-TODO: 
-- figure out when total map function will be used in tactics
-*)
-
 Require Import Arith.
 Require Import Bool.
 Require Export Strings.String.
